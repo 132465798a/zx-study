@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
 import { join } from 'node:path'
 import { closeDb, initDb } from './db/connection'
 import { registerIpcHandlers } from './ipc'
+import { startApiServer } from './api-server'
 import { runtimeConfig } from './config'
 
 const APP_ID = 'com.zhengxian.study'
@@ -77,6 +78,10 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 app.whenReady().then(() => {
   initDb()
   registerIpcHandlers()
+  // Web 版：把同一批 IPC handler 同时暴露成 HTTP 接口，浏览器可直接用
+  if (process.env.ZXJ_WEB === '1') {
+    startApiServer()
+  }
   registerWindowControls()
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback) => {
     callback(permission === 'media')

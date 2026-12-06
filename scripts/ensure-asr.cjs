@@ -25,7 +25,14 @@ function download(url, target, redirects = 5) {
       if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
         response.resume()
         if (redirects <= 0) return reject(new Error('重定向次数过多'))
-        return resolve(download(response.headers.location, target, redirects - 1))
+        // Location 可能是相对路径(如 /api/resolve-cache/...)，必须拼成绝对 URL 再请求
+        let next
+        try {
+          next = new URL(response.headers.location, url).href
+        } catch {
+          return reject(new Error(`无效的重定向地址: ${response.headers.location}`))
+        }
+        return resolve(download(next, target, redirects - 1))
       }
       if (response.statusCode !== 200) {
         response.resume()

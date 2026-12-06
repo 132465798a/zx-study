@@ -1,0 +1,36 @@
+services:
+  zx-study:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: zx-study:latest
+    container_name: zx-study
+    restart: unless-stopped
+
+    ports:
+      # Web 版（浏览器原生使用，音频/麦克风/手写笔都可用）
+      - "3901:3901"
+
+    # 题库/音频库/ASR 模型挂宿主目录, 改题库不用重建镜像
+    # Electron 用户数据(账号、练习记录、错题本)
+    volumes:
+      - /vol8/1000/docker/zx-study/build:/app/build
+      - zx-study-data:/root/.config/zx-study
+
+    environment:
+      DISPLAY_NUM: "99"
+      SCREEN: "1440x900x24"
+      VNC_PORT: "5900"
+      NOVNC_PORT: "6080"
+      # 只用 Web 版：容器内不启动 x11vnc / websockify
+      ZXJ_VNC_ENABLED: "0"
+      TZ: Asia/Shanghai
+      # 开启 Web 版接口（主进程内起 HTTP 服务，与 IPC 复用同一批 handler）
+      ZXJ_WEB: "1"
+      ZXJ_WEB_PORT: "3901"
+
+    # Electron 在容器里需要共享内存
+    shm_size: "1gb"
+
+volumes:
+  zx-study-data:

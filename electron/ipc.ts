@@ -127,8 +127,6 @@ import {
 } from '../shared/validators'
 import { ValidationError } from './errors'
 
-type Payload = Record<string, unknown>
-
 function success<T>(data: T): IpcResponse<T> {
   return { code: 200, message: '成功', data }
 }
@@ -146,8 +144,19 @@ function validate<T>(schema: ZodType<T>, payload: unknown): T {
   return result.data
 }
 
+export type Payload = Record<string, unknown>
+
+/** Web 版 API 服务器复用同一批 handler，避免业务代码重写 */
+export type IpcHandler = (payload: Payload) => Promise<IpcResponse<unknown>>
+
+const ipcHandlers = new Map<string, IpcHandler>()
+
+export function getIpcHandlers(): ReadonlyMap<string, IpcHandler> {
+  return ipcHandlers
+}
+
 function handle<T>(channel: string, fn: (payload: Payload) => T | Promise<T>): void {
-  ipcMain.handle(channel, async (_event, payload: Payload) => {
+  const handler: IpcHandler = async (payload: Payload) => {
     try {
       return success(await fn(payload ?? {}))
     } catch (error) {
@@ -158,7 +167,9 @@ function handle<T>(channel: string, fn: (payload: Payload) => T | Promise<T>): v
       console.error(`[ipc] ${channel} 失败：`, error)
       return failure(500, message)
     }
-  })
+  }
+  ipcHandlers.set(channel, handler)
+  ipcMain.handle(channel, async (_event, payload: Payload) => handler(payload))
 }
 
 function readAnswers(value: unknown): QuizAnswerInput[] {
